@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>📚 مکتبہ دارالتقویٰ</title>
+
+<link href="https://fonts.googleapis.com/earlyaccess/notonastaliqurdu.css" rel="stylesheet">
+
+<style>
+body {
+  font-family: 'Noto Nastaliq Urdu', sans-serif;
+  background: linear-gradient(135deg,#1e3c72,#2a5298);
+  color: white;
+  padding: 20px;
+}
+
+.container {
+  background: rgba(255,255,255,0.1);
+  padding: 15px;
+  border-radius: 15px;
+  margin: 10px 0;
+}
+
+input, select, button {
+  padding: 10px;
+  margin: 5px;
+  border-radius: 10px;
+  border: none;
+}
+
+button {
+  background: #00f2fe;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.hidden { display:none; }
+
+table {
+  width: 100%;
+  margin-top: 10px;
+}
+
+th, td {
+  padding: 8px;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginBox" class="container">
+<h2>🔐 لاگ اِن</h2>
+<input id="email" placeholder="ای میل لکھیں">
+<button onclick="login()">داخل ہوں</button>
+</div>
+
+<div id="app" class="hidden">
+
+<h1>📚 مکتبہ دارالتقویٰ</h1>
+
+<img src="d:\logo\logo png.png" width="120">
+
+<div class="container">
+<h2>📥 کتاب شامل کریں</h2>
+
+<select id="user">
+<option>مولوی سلیمان صاحب</option>
+<option>مولوی فھد صاحب</option>
+<option>مولوی اللہ ڈتہ صاحب</option>
+</select>
+
+<input id="name" placeholder="کتاب کا نام">
+<input id="qty" type="number" placeholder="تعداد">
+<input id="price" type="number" placeholder="قیمت">
+
+<button onclick="addBook()">شامل کریں</button>
+</div>
+
+<div class="container">
+<h2>💰 فروخت / ہدیہ</h2>
+
+<select id="sellUser">
+<option>مولوی سلیمان صاحب</option>
+<option>مولوی فھد صاحب</option>
+<option>مولوی اللہ ڈتہ صاحب</option>
+</select>
+
+<input id="sellName" placeholder="کتاب">
+<input id="sellQty" type="number" placeholder="تعداد">
+<input id="customer" placeholder="کس کو دیا">
+<input id="from" placeholder="کس کی طرف سے">
+
+<select id="type">
+<option value="sale">فروخت</option>
+<option value="gift">ہدیہ</option>
+</select>
+
+<button onclick="sellBook()">ریکارڈ کریں</button>
+</div>
+
+<div class="container">
+<h2>📦 اسٹاک</h2>
+<table id="stockTable"></table>
+</div>
+
+<div class="container">
+<h2>📊 ریکارڈ</h2>
+<table id="salesTable"></table>
+</div>
+
+</div>
+
+<script>
+
+// 🔐 Allowed Emails
+let allowedEmails = ["admin@gmail.com"];
+
+// 🌐 Google Sheet URL (اپنا paste کرو)
+let sheetURL = "https://script.google.com/macros/s/AKfycbwPt9XgS0t4eNBsg2pgbekLtRYKF0a0qVeyiQRpr3EZUg965_fjKeEUWYxQMDCptWyUbQ/execPASTE_YOUR_GOOGLE_SCRIPT_URL";
+
+// LOGIN
+function login() {
+  let email = document.getElementById("email").value;
+  if (allowedEmails.includes(email)) {
+    loginBox.style.display = "none";
+    app.classList.remove("hidden");
+  } else {
+    alert("اجازت نہیں ❌");
+  }
+}
+
+// DATA
+let books = JSON.parse(localStorage.getItem("books")) || [];
+let sales = JSON.parse(localStorage.getItem("sales")) || [];
+
+function save() {
+  localStorage.setItem("books", JSON.stringify(books));
+  localStorage.setItem("sales", JSON.stringify(sales));
+}
+
+// GOOGLE SHEET SAVE
+function saveToSheet(data) {
+  fetch(sheetURL, {
+    method: "POST",
+    body: JSON.stringify(data)
+  });
+}
+
+// ADD BOOK
+function addBook() {
+  let user = user.value;
+  let name = document.getElementById("name").value;
+  let qty = parseInt(document.getElementById("qty").value);
+  let price = parseFloat(document.getElementById("price").value);
+
+  if (!name || qty<=0 || price<=0) return alert("غلط ڈیٹا");
+
+  let book = books.find(b=>b.name===name);
+
+  if (book) book.qty += qty;
+  else books.push({name,qty,price});
+
+  let data = {type:"add",name,qty,user};
+
+  sales.push({...data,date:new Date().toLocaleString()});
+
+  save();
+  saveToSheet(data);
+
+  display();
+}
+
+// SELL
+function sellBook() {
+  let user = sellUser.value;
+  let name = sellName.value;
+  let qty = parseInt(sellQty.value);
+  let customer = document.getElementById("customer").value;
+  let from = document.getElementById("from").value;
+  let type = document.getElementById("type").value;
+
+  let book = books.find(b=>b.name===name);
+
+  if (!book || book.qty<qty) return alert("اسٹاک کم");
+
+  book.qty -= qty;
+
+  let total = qty * book.price;
+
+  let data = {type,name,qty,total,user,customer,from};
+
+  sales.push({...data,date:new Date().toLocaleString()});
+
+  save();
+  saveToSheet(data);
+
+  printBill(data);
+
+  display();
+}
+
+// PRINT
+function printBill(d){
+  let w = window.open("","","width=300,height=400");
+  w.document.write(`
+  <h3>مکتبہ دارالتقویٰ</h3>
+  <p>${d.name}</p>
+  <p>${d.qty}</p>
+  <p>${d.total}</p>
+  `);
+  w.print();
+}
+
+// DISPLAY
+function display(){
+  let stockHTML="<tr><th>نام</th><th>تعداد</th></tr>";
+  books.forEach(b=>{
+    stockHTML+=`<tr><td>${b.name}</td><td>${b.qty}</td></tr>`;
+  });
+  stockTable.innerHTML=stockHTML;
+
+  let salesHTML="<tr><th>کتاب</th><th>تعداد</th><th>قسم</th><th>کس نے</th><th>کس کو</th><th>طرف سے</th></tr>";
+  sales.forEach(s=>{
+    salesHTML+=`<tr>
+    <td>${s.name}</td>
+    <td>${s.qty}</td>
+    <td>${s.type}</td>
+    <td>${s.user}</td>
+    <td>${s.customer||"-"}</td>
+    <td>${s.from||"-"}</td>
+    </tr>`;
+  });
+
+  salesTable.innerHTML=salesHTML;
+}
+
+display();
+
+</script>
+
+</body>
+</html>
